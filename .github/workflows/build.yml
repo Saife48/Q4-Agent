@@ -5,13 +5,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -q Q4Agent-clean.zip
+      - name: Unpack newest version and signing key
+        env:
+          KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          Z=$(ls Q4Agent-v*.zip | sort -V | tail -1)
+          unzip -q "$Z"
+          test -n "$KEY" || { echo "Add the SIGNING_KEY secret"; exit 1; }
+          echo "$KEY" | base64 -d > Q4Agent/signing.p12
+          echo "NAME=${Z%.zip}" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
       - run: gradle -p Q4Agent :app:assembleDebug
+      - run: cp Q4Agent/app/build/outputs/apk/debug/app-debug.apk "$NAME.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: Q4Agent-debug-apk
-          path: Q4Agent/app/build/outputs/apk/debug/app-debug.apk
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}.apk
